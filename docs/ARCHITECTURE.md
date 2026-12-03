@@ -145,7 +145,23 @@ purpose.
 - **Prompt injection:** user-provided text and any fetched web content are
   treated as data, never as instructions to the Manager.
 - **Auth:** Supabase Auth with session cookies handled in `@supabase/ssr`.
-  Session refresh handling in the Next.js request layer is still to be added.
+  Implemented in three layers, so no single check is relied on alone:
+  1. `src/proxy.ts` refreshes the session and redirects signed-out visitors
+     away from private pages (a quick, optimistic check using `getClaims()`).
+     It never redirects signed-in visitors away from `/login` or `/signup`:
+     its check is local only, so a revoked session still looks valid to it,
+     and acting on that caused a redirect loop. Those two pages instead use
+     the server-verified user (`SignedOutOnly`).
+  2. `requireUser()` in `src/lib/auth/dal.ts` asks the Supabase auth server
+     (`getUser()`) before any private page renders or server action runs.
+     `getSession()` is never trusted on the server.
+  3. Row Level Security on `projects`: `owner_id` is filled in by the database
+     from the verified login, and policies limit every operation to the owner.
+- **Redirects:** the post-login `next` path is reduced to a same-site relative
+  path by `safeNextPath()`, which also rejects paths that normalise to `//host`.
+- **Verification:** unit tests cover the redirect and validation helpers, and
+  `supabase/tests/projects_rls.test.sql` checks the RLS rules in a transaction
+  that always rolls back.
 
 ## 8. Delivery of generated websites
 

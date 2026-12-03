@@ -8,7 +8,7 @@ const agents = [
 
 export default function Home() {
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col justify-center gap-8 px-6 py-16">
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center gap-8 px-6 py-16">
       <header className="flex flex-col gap-3">
         <p className="text-sm font-medium uppercase tracking-wide text-zinc-500">
           Graduation project
