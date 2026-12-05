@@ -1,11 +1,13 @@
 # AI-Project-Factory
 
-AI-powered website generation platform using multiple specialised AI agents
-(Manager, Design, Development, Content, Testing). University graduation project.
+AI-powered website generation platform using four specialised AI agents
+(Project Manager, UI/UX & Content Designer, Frontend Developer, QA Testing).
+University graduation project.
 
-**Status:** user accounts and a basic project dashboard are in place. The
-agents are designed but not implemented yet. See
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+**Status (MVP):** sign in, then describe a website on the dashboard. The four
+agents run one after another (four real, separate OpenAI calls, plus at most one
+QA-requested correction) and the finished `index.html` appears in a live preview
+and can be downloaded. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Stack
 
@@ -27,6 +29,21 @@ Open http://localhost:3000.
 
 Never commit `.env.local` or any real key. Only `.env.example` is tracked.
 
+### AI provider (OpenAI)
+
+The generator needs one server-side key in `.env.local`:
+
+```
+OPENAI_API_KEY=...        # account managed by an authorized guardian, instructor or institution
+OPENAI_MODEL=             # optional, defaults to gpt-4.1-mini
+```
+
+Restart `npm run dev` after editing it. The key is only read on the server
+(`src/lib/ai/`), is never sent to the browser, and is never logged. Without a
+key the dashboard shows a configuration message and nothing is generated or
+faked. `OPENAI_MODEL` defaults to `gpt-4.1-mini`, which was not verified against
+a live account while building; set it to any chat model your account can use.
+
 ## Scripts
 
 | Command | What it does |
@@ -47,7 +64,8 @@ src/
     (auth)/              /login and /signup pages and their server actions
     auth/confirm/        Email confirmation link handler (used when confirmation is on)
     auth/check-email/    "Check your email" page
-    dashboard/           Private page: list and create your own projects
+    dashboard/           Private page: website generator, project list
+    api/generate/        Streams the agent pipeline to the dashboard (signed-in users only)
   components/
     ui/                  Reusable form components
     site-header.tsx      Header with sign in / sign out
@@ -56,13 +74,33 @@ src/
     auth/                Session checks (dal.ts), redirect safety, input validation
     projects/            Project queries
     supabase/            Browser, server and proxy Supabase clients
-    agents/              Agent type contracts (implementations come later)
+    agents/              The four agents: prompts, schemas, static checks, pipeline
+    ai/                  OpenAI configuration and client (server-side only)
 supabase/
   migrations/            Database migrations (already applied to the project)
   tests/                 SQL test for the Row Level Security rules
 tests/unit/              Unit tests
 docs/                    Architecture and design documents
 ```
+
+## Website generator
+
+1. **Project Manager** turns the idea into a JSON plan (audience, purpose, pages,
+   sections, features).
+2. **UI/UX & Content Designer** receives the plan and writes the visual style,
+   colors, layout and the website copy.
+3. **Frontend Developer** receives plan and design and writes one standalone
+   `index.html` (HTML, CSS and JavaScript, no external resources).
+4. **QA Testing Agent** reviews the page against the idea, plan and design (plus
+   automatic code checks). If needed it asks the developer for **one** correction.
+
+Each stage is a separate model call with its own system prompt, and the dashboard
+shows each agent's real status as events arrive. The preview is a sandboxed
+iframe (`allow-scripts` only, plus a CSP that blocks all network access).
+The generated HTML is not stored: it lives in the browser until you download it.
+The project name and original idea are saved in the existing `projects` table
+(no schema change). Generation takes roughly 1 to 3 minutes. Each run spends API
+credit, and a user can only run one generation at a time.
 
 ## Authentication and project ownership
 
@@ -106,7 +144,7 @@ The code already supports it. Before enabling **Confirm email**:
 ## Testing
 
 ```bash
-npm test             # unit tests: redirect safety and input validation
+npm test             # unit tests (LLM is mocked: no API credit is used)
 npm run lint
 npm run typecheck
 npm run build

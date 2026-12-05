@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { requireUser } from "@/lib/auth/dal";
 import { listMyProjects } from "@/lib/projects/queries";
 import { CreateProjectForm } from "./create-project-form";
+import { Generator } from "./generator";
 
 export const metadata: Metadata = { title: "Dashboard | AI Project Factory" };
 
@@ -32,11 +33,25 @@ async function DashboardContent() {
 
   return (
     <>
-      <section aria-labelledby="new-project-heading" className="flex flex-col gap-4">
-        <h2 id="new-project-heading" className="text-lg font-semibold">
-          New project
+      <section aria-labelledby="generator-heading" className="flex flex-col gap-4">
+        <h2 id="generator-heading" className="text-lg font-semibold">
+          Generate a website
         </h2>
-        <CreateProjectForm />
+        <Generator />
+      </section>
+
+      <section aria-labelledby="new-project-heading" className="flex flex-col gap-4">
+        <details>
+          <summary
+            id="new-project-heading"
+            className="cursor-pointer text-sm font-medium text-zinc-700 dark:text-zinc-300"
+          >
+            Or create an empty project manually
+          </summary>
+          <div className="mt-4">
+            <CreateProjectForm />
+          </div>
+        </details>
       </section>
 
       <section aria-labelledby="project-list-heading" className="flex flex-col gap-4">

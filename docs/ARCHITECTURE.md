@@ -1,8 +1,34 @@
 # AI Project Factory: Technical Architecture
 
-**Status:** design proposal for the initial scaffold. Nothing described in
-sections 3 to 8 is implemented yet. Items marked **Open decision** need your
-confirmation before development.
+**Status:** sections 0 and 7 describe what is implemented (the MVP). Sections
+3 to 6 and 8 to 10 are the original longer-term design and are **not**
+implemented; the MVP deliberately replaces them with the simpler four-agent flow.
+
+## 0. Implemented MVP: four-agent generator
+
+- **LLM provider:** OpenAI Chat Completions, one model and one server-side key
+  (`OPENAI_API_KEY`, optional `OPENAI_MODEL`). `src/lib/ai/` holds the config and
+  client; agents only see the `LlmClient` interface (`src/lib/agents/llm.ts`),
+  which is what the tests replace with a scripted fake.
+- **Agents** (`src/lib/agents/`): `agents.ts` (one function per agent),
+  `prompts.ts` (a distinct system prompt each), `schemas.ts` (validates each
+  agent's output contract), `static-checks.ts` (deterministic HTML checks given
+  to QA), `pipeline.ts` (sequential orchestration, one QA correction at most).
+- **Flow:** idea -> Manager (JSON plan) -> Designer (JSON design + copy) ->
+  Developer (index.html) -> QA (JSON review) -> optional single Developer
+  correction -> result. Each stage receives the previous stage's real output.
+- **Transport:** `POST /api/generate` checks the session with the auth server,
+  validates input, checks the key is configured, saves name + idea to the
+  existing `projects` table, then streams newline-delimited JSON events as agents
+  start and finish. One run per user at a time (in memory, per server instance).
+- **Failure behaviour:** a failing stage stops the run and is shown on that
+  agent's card. If only the QA correction fails, the first version is kept and
+  the UI says so.
+- **Not stored:** generated HTML stays in the browser (preview and download).
+- **Generated code is untrusted:** iframe `sandbox="allow-scripts"` plus a
+  restrictive CSP injected into the preview copy only.
+- **Limits:** one request is bounded by `maxDuration = 300` s; a hosting plan with
+  a shorter limit would cut a long run off.
 
 ## 1. Goal
 

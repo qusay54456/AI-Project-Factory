@@ -1,62 +1,121 @@
 /**
- * Contracts shared by the five specialised agents.
- * These are type definitions only. No agent is implemented yet.
- * See docs/ARCHITECTURE.md for how the agents collaborate.
+ * Shared contracts for the four-agent website generator.
+ *
+ * Pure types and constants only, so client components can import this file.
  */
 
-export type AgentRole = "manager" | "design" | "development" | "content" | "testing";
+export type AgentId = "manager" | "designer" | "developer" | "qa";
 
-export type TaskStatus =
-  | "queued"
-  | "running"
-  | "succeeded"
-  | "failed"
-  | "needs_revision";
+export const AGENT_ORDER: readonly AgentId[] = [
+  "manager",
+  "designer",
+  "developer",
+  "qa",
+];
 
-export type ArtifactKind =
-  | "brief"
-  | "plan"
-  | "design_spec"
-  | "copy_deck"
-  | "source_code"
-  | "test_report";
+export const AGENT_INFO: Record<AgentId, { label: string; role: string }> = {
+  manager: {
+    label: "Project Manager",
+    role: "Turns the idea into a structured plan",
+  },
+  designer: {
+    label: "UI/UX & Content Designer",
+    role: "Defines the visual style, layout and website content",
+  },
+  developer: {
+    label: "Frontend Developer",
+    role: "Writes the complete index.html",
+  },
+  qa: {
+    label: "QA Testing Agent",
+    role: "Reviews the site and may request one correction",
+  },
+};
 
-/** A versioned output produced by an agent and stored for other agents. */
-export interface Artifact {
-  id: string;
-  projectId: string;
-  kind: ArtifactKind;
-  version: number;
-  producedBy: AgentRole;
-  /** Structured payload; shape depends on `kind`. */
-  content: unknown;
-  createdAt: string;
-}
+export type AgentStatus = "pending" | "running" | "done" | "error";
 
-/** A unit of work the Manager assigns to one agent. */
-export interface AgentTask {
-  id: string;
-  projectId: string;
-  runId: string;
-  assignedTo: Exclude<AgentRole, "manager">;
-  instruction: string;
-  /** Artifacts the agent may read to do its work. */
-  inputArtifactIds: string[];
-  status: TaskStatus;
-  /** Number of times this task has been sent back for revision. */
-  revision: number;
-}
+/** Agent 1 output. */
+export type ProjectPlan = {
+  siteName: string;
+  siteType: string;
+  /** BCP-47 language tag of the site content, e.g. "en" or "ar". */
+  language: string;
+  direction: "ltr" | "rtl";
+  purpose: string;
+  targetAudience: string;
+  tone: string;
+  pages: { name: string; purpose: string }[];
+  sections: { id: string; title: string; purpose: string }[];
+  features: string[];
+};
 
-export interface AgentResult {
-  taskId: string;
-  status: Extract<TaskStatus, "succeeded" | "failed" | "needs_revision">;
-  outputArtifactIds: string[];
-  /** Human-readable summary or failure reason. */
-  notes: string;
-}
+/** Agent 2 output. */
+export type DesignSpec = {
+  siteName: string;
+  tagline: string;
+  styleSummary: string;
+  palette: {
+    background: string;
+    surface: string;
+    text: string;
+    mutedText: string;
+    primary: string;
+    primaryText: string;
+    accent: string;
+  };
+  typography: { headingFont: string; bodyFont: string };
+  layout: string;
+  navigation: string[];
+  sections: {
+    id: string;
+    title: string;
+    headline: string;
+    body: string;
+    items: { title: string; text: string }[];
+    cta: string;
+  }[];
+};
 
-/** What every concrete agent must implement. */
-export interface Agent {
-  role: Exclude<AgentRole, "manager">;
-  execute(task: AgentTask): Promise<AgentResult>;
-}
+export type QaIssue = {
+  severity: "high" | "medium" | "low";
+  description: string;
+};
+
+/** Agent 4 output. */
+export type QaReport = {
+  verdict: "pass" | "needs_fix";
+  summary: string;
+  issues: QaIssue[];
+  /** Concrete instructions for the developer; null when nothing must change. */
+  fixInstructions: string | null;
+};
+
+export type StaticFinding = {
+  severity: "high" | "medium" | "low";
+  message: string;
+};
+
+export type PipelineResult = {
+  plan: ProjectPlan;
+  design: DesignSpec;
+  html: string;
+  qa: QaReport;
+  staticFindings: StaticFinding[];
+  /** True when the developer applied a QA correction to the final HTML. */
+  revised: boolean;
+};
+
+/** Events streamed from the server to the dashboard (one JSON per line). */
+export type PipelineEvent =
+  | { type: "project"; id: string; name: string }
+  | {
+      type: "agent";
+      agent: AgentId;
+      status: AgentStatus;
+      summary?: string;
+      /** The agent's real structured output, shown on request. */
+      detail?: unknown;
+      durationMs?: number;
+    }
+  | { type: "complete"; html: string; revised: boolean }
+  | { type: "error"; agent?: AgentId; message: string };
