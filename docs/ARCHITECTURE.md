@@ -24,6 +24,11 @@ implemented; the MVP deliberately replaces them with the simpler four-agent flow
 - **Failure behaviour:** a failing stage stops the run and is shown on that
   agent's card. If only the QA correction fails, the first version is kept and
   the UI says so.
+- **Local demo mode:** `npm run demo` sets `DEMO_MODE=true`; `src/lib/demo.ts`
+  honours it only when `NODE_ENV=development` and not on Vercel. The proxy then
+  skips Supabase, `/` goes to `/demo`, and `POST /api/demo/generate` runs the same
+  pipeline with no auth, database or saving. Outside demo mode `/demo` and the
+  demo API return 404 and the authenticated app is unchanged.
 - **Not stored:** generated HTML stays in the browser (preview and download).
 - **Generated code is untrusted:** iframe `sandbox="allow-scripts"` plus a
   restrictive CSP injected into the preview copy only.

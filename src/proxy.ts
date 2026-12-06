@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/proxy";
 import { getProxyRedirect } from "@/lib/auth/proxy-rules";
+import { getDemoRedirect, isDemoMode } from "@/lib/demo";
 
 /**
  * First line of defence only: refreshes the session and redirects visitors
@@ -29,6 +30,22 @@ function redirectWithSession(
 }
 
 export async function proxy(request: NextRequest) {
+  // Local demo mode (development only): no Supabase, no sessions. The account
+  // app below is untouched and is what runs whenever demo mode is off.
+  if (isDemoMode()) {
+    const { pathname } = request.nextUrl;
+    if (pathname === "/api/generate") return new NextResponse(null, { status: 404 });
+    const demoDestination = getDemoRedirect(pathname);
+    return demoDestination
+      ? NextResponse.redirect(new URL(demoDestination, request.url))
+      : NextResponse.next();
+  }
+
+  // The demo page must not exist outside demo mode: answer 404 before anything else.
+  if (request.nextUrl.pathname === "/demo" || request.nextUrl.pathname.startsWith("/demo/")) {
+    return new NextResponse(null, { status: 404 });
+  }
+
   const { response, claims } = await updateSession(request);
   const { pathname, search } = request.nextUrl;
 

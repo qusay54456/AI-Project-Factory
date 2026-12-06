@@ -1,8 +1,10 @@
 import { createClient } from "@/lib/supabase/server";
 import { getLlmClient } from "@/lib/ai/server";
-import { runPipeline, PipelineError } from "@/lib/agents/pipeline";
-import { LlmError } from "@/lib/agents/llm";
-import type { PipelineEvent } from "@/lib/agents/types";
+import {
+  createPipelineStream,
+  NDJSON_HEADERS,
+  parseIdea,
+} from "@/lib/agents/stream";
 import {
   PROJECT_DESCRIPTION_MAX_LENGTH,
   validateProjectInput,
@@ -11,8 +13,6 @@ import { deriveProjectName } from "@/lib/projects/name";
 
 // Four sequential model calls (plus an optional correction) take a few minutes.
 export const maxDuration = 300;
-
-const MIN_IDEA_LENGTH = 10;
 
 /** One run per user at a time: each run spends API credit. (Per server instance.) */
 const activeUsers = new Set<string>();
@@ -44,18 +44,10 @@ export async function POST(request: Request) {
   } catch {
     return json(400, "bad_request", "The request body is not valid JSON.");
   }
-  const input = (body ?? {}) as { idea?: unknown; name?: unknown };
-  const idea = typeof input.idea === "string" ? input.idea.trim() : "";
-  if (idea.length < MIN_IDEA_LENGTH) {
-    return json(400, "bad_request", "Describe your website idea in a sentence or two.");
-  }
-  if (idea.length > PROJECT_DESCRIPTION_MAX_LENGTH) {
-    return json(
-      400,
-      "bad_request",
-      `The idea must be at most ${PROJECT_DESCRIPTION_MAX_LENGTH} characters.`,
-    );
-  }
+  const input = (body ?? {}) as { name?: unknown };
+  const parsedIdea = parseIdea(body, PROJECT_DESCRIPTION_MAX_LENGTH);
+  if (!parsedIdea.ok) return json(400, "bad_request", parsedIdea.message);
+  const idea = parsedIdea.idea;
   const providedName = typeof input.name === "string" ? input.name.trim() : "";
   const parsed = validateProjectInput(providedName || deriveProjectName(idea), idea);
   if (!parsed.ok) return json(400, "bad_request", parsed.error);
@@ -80,41 +72,13 @@ export async function POST(request: Request) {
   }
 
   activeUsers.add(user.id);
-  const encoder = new TextEncoder();
-  const stream = new ReadableStream<Uint8Array>({
-    async start(controller) {
-      let open = true;
-      const emit = (event: PipelineEvent) => {
-        if (!open) return;
-        try {
-          controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
-        } catch {
-          open = false;
-        }
-      };
-      emit({ type: "project", id: project.id, name: project.name });
-      try {
-        await runPipeline(llm.client, idea, emit, request.signal);
-      } catch (error) {
-        if (error instanceof PipelineError) {
-          emit({ type: "error", agent: error.agent, message: error.message });
-        } else if (!(error instanceof LlmError && error.code === "aborted")) {
-          // Log the error class only, never request data or keys.
-          console.error("generate: unexpected failure", error instanceof Error ? error.name : "unknown");
-          emit({ type: "error", message: "Unexpected error. Please try again." });
-        }
-      } finally {
-        activeUsers.delete(user.id);
-        if (open) controller.close();
-      }
-    },
+  const stream = createPipelineStream({
+    llm: llm.client,
+    idea,
+    signal: request.signal,
+    initialEvents: [{ type: "project", id: project.id, name: project.name }],
+    onFinish: () => activeUsers.delete(user.id),
   });
 
-  return new Response(stream, {
-    headers: {
-      "Content-Type": "application/x-ndjson; charset=utf-8",
-      "Cache-Control": "no-store",
-      "X-Accel-Buffering": "no",
-    },
-  });
+  return new Response(stream, { headers: NDJSON_HEADERS });
 }

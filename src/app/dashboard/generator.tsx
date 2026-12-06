@@ -43,7 +43,8 @@ const STATUS_LABEL: Record<AgentStatus, string> = {
   error: "Failed",
 };
 
-export function Generator() {
+export function Generator({ mode = "account" }: { mode?: "account" | "demo" }) {
+  const demo = mode === "demo";
   const router = useRouter();
   const [idea, setIdea] = useState("");
   const [name, setName] = useState("");
@@ -88,7 +89,7 @@ export function Generator() {
     abortRef.current = controller;
 
     try {
-      const response = await fetch("/api/generate", {
+      const response = await fetch(demo ? "/api/demo/generate" : "/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ idea, name }),
@@ -122,7 +123,7 @@ export function Generator() {
     } finally {
       setRunning(false);
       abortRef.current = null;
-      router.refresh(); // show the saved project in the list below
+      if (!demo) router.refresh(); // show the saved project in the list below
     }
   }
 
@@ -139,6 +140,7 @@ export function Generator() {
   return (
     <div className="flex flex-col gap-6">
       <form onSubmit={generate} className="flex flex-col gap-4">
+        {demo ? null : (
         <div className="flex flex-col gap-1.5">
           <label htmlFor="gen-name" className="text-sm font-medium">
             Project name <span className="text-zinc-500">(optional)</span>
@@ -152,6 +154,7 @@ export function Generator() {
             className="rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-300 dark:border-zinc-700 dark:focus:ring-zinc-700"
           />
         </div>
+        )}
         <div className="flex flex-col gap-1.5">
           <label htmlFor="gen-idea" className="text-sm font-medium">
             Describe your website idea

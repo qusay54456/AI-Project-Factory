@@ -48,7 +48,8 @@ a live account while building; set it to any chat model your account can use.
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Start the development server |
+| `npm run dev` | Start the development server (full app, needs Supabase) |
+| `npm run demo` | Start local demo mode: generator only, no Supabase, no sign-in |
 | `npm run build` | Production build |
 | `npm run start` | Serve the production build |
 | `npm run lint` | Run ESLint |
@@ -66,6 +67,8 @@ src/
     auth/check-email/    "Check your email" page
     dashboard/           Private page: website generator, project list
     api/generate/        Streams the agent pipeline to the dashboard (signed-in users only)
+    api/demo/generate/   Same pipeline without sign-in (local demo mode only)
+    demo/                Generator-only page (local demo mode only)
   components/
     ui/                  Reusable form components
     site-header.tsx      Header with sign in / sign out
@@ -76,12 +79,47 @@ src/
     supabase/            Browser, server and proxy Supabase clients
     agents/              The four agents: prompts, schemas, static checks, pipeline
     ai/                  OpenAI configuration and client (server-side only)
+    demo.ts              Demo-mode switch (development only) and its redirect rule
+scripts/demo.mjs         `npm run demo`: starts the app in demo mode (works on Windows)
 supabase/
   migrations/            Database migrations (already applied to the project)
   tests/                 SQL test for the Row Level Security rules
 tests/unit/              Unit tests
 docs/                    Architecture and design documents
 ```
+
+## Local demo mode (simplest way to run it, no Supabase)
+
+For a demonstration you only need Node.js and an OpenAI key. No Supabase, no
+sign-up, no database, nothing is saved.
+
+On Windows:
+
+1. Install **Node.js 22 LTS** from https://nodejs.org (accept the defaults).
+2. Get the project: with Git, `git clone https://github.com/qusay54456/AI-Project-Factory.git`
+   then `cd AI-Project-Factory` and `git checkout dev`; or download the `dev`
+   branch as a ZIP from GitHub and extract it.
+3. In that folder, create a file named `.env.local` (Notepad is fine; make sure
+   it is not saved as `.env.local.txt`) with one line:
+   ```
+   OPENAI_API_KEY=your-key-here
+   ```
+   The key must belong to an account managed by an authorized guardian,
+   instructor or institution.
+4. In a terminal in that folder run:
+   ```
+   npm install
+   npm run demo
+   ```
+5. Open the address it prints (usually http://localhost:3000). It goes straight
+   to the generator.
+
+`npm run demo` sets `DEMO_MODE=true` for you. Demo mode only works in local
+development: it is ignored for production builds (`npm run build` / `npm start`)
+and on Vercel, where `/demo` and `/api/demo/generate` return 404 and the normal
+authenticated app (sign-in, Row Level Security) runs unchanged. The four agents
+are the same real, separate OpenAI calls as in the full app. The result lives in
+the browser only, so download `index.html` before closing the page.
 
 ## Website generator
 
