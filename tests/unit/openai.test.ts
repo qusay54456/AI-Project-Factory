@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { LlmError } from "../../src/lib/agents/llm";
 import {
+  DEFAULT_GEMINI_MODEL,
   DEFAULT_OPENAI_MODEL,
-  getOpenAIConfig,
+  getLlmConfig,
   NOT_CONFIGURED_MESSAGE,
+  PROVIDERS,
 } from "../../src/lib/ai/config";
 import { createOpenAIClient } from "../../src/lib/ai/openai";
 
@@ -31,23 +33,59 @@ const client = (fetchImpl: typeof fetch, model = "test-model") =>
 
 const req = { system: "sys", user: "usr" };
 
-describe("getOpenAIConfig", () => {
-  it("reports a clear message when the key is missing or blank", () => {
-    expect(getOpenAIConfig({})).toEqual({ ok: false, message: NOT_CONFIGURED_MESSAGE });
-    expect(getOpenAIConfig({ OPENAI_API_KEY: "   " }).ok).toBe(false);
+describe("getLlmConfig: provider selection", () => {
+  it("reports a clear message naming both keys when nothing is set", () => {
+    expect(getLlmConfig({})).toEqual({ ok: false, message: NOT_CONFIGURED_MESSAGE });
+    expect(getLlmConfig({ OPENAI_API_KEY: "   ", GEMINI_API_KEY: "" }).ok).toBe(false);
+    expect(NOT_CONFIGURED_MESSAGE).toContain("GEMINI_API_KEY");
     expect(NOT_CONFIGURED_MESSAGE).toContain("OPENAI_API_KEY");
-    expect(NOT_CONFIGURED_MESSAGE).not.toMatch(/sk-/);
+    expect(NOT_CONFIGURED_MESSAGE).not.toMatch(/sk-|AIza/);
   });
 
-  it("uses the default model unless OPENAI_MODEL is set", () => {
-    expect(getOpenAIConfig({ OPENAI_API_KEY: KEY })).toEqual({
+  it("uses OpenAI when only OPENAI_API_KEY is set (existing behaviour)", () => {
+    expect(getLlmConfig({ OPENAI_API_KEY: KEY })).toEqual({
       ok: true,
+      provider: PROVIDERS.openai,
       apiKey: KEY,
       model: DEFAULT_OPENAI_MODEL,
     });
-    expect(getOpenAIConfig({ OPENAI_API_KEY: KEY, OPENAI_MODEL: " my-model " })).toMatchObject({
+    expect(getLlmConfig({ OPENAI_API_KEY: KEY, OPENAI_MODEL: " my-model " })).toMatchObject({
       model: "my-model",
     });
+  });
+
+  it("uses Gemini when only GEMINI_API_KEY is set, with a configurable model", () => {
+    expect(getLlmConfig({ GEMINI_API_KEY: "g-key" })).toEqual({
+      ok: true,
+      provider: PROVIDERS.gemini,
+      apiKey: "g-key",
+      model: DEFAULT_GEMINI_MODEL,
+    });
+    expect(getLlmConfig({ GEMINI_API_KEY: "g-key", GEMINI_MODEL: " gemini-x " })).toMatchObject({
+      model: "gemini-x",
+    });
+  });
+
+  it("refuses to guess when both keys are set, unless LLM_PROVIDER chooses", () => {
+    const both = { GEMINI_API_KEY: "g", OPENAI_API_KEY: "o" };
+    const refused = getLlmConfig(both);
+    expect(refused.ok).toBe(false);
+    expect(!refused.ok && refused.message).toContain("LLM_PROVIDER");
+    expect(getLlmConfig({ ...both, LLM_PROVIDER: "gemini" })).toMatchObject({ ok: true, apiKey: "g" });
+    expect(getLlmConfig({ ...both, LLM_PROVIDER: "OpenAI" })).toMatchObject({ ok: true, apiKey: "o" });
+  });
+
+  it("explains a bad or incomplete LLM_PROVIDER without leaking keys", () => {
+    expect(getLlmConfig({ LLM_PROVIDER: "claude", GEMINI_API_KEY: "g" }).ok).toBe(false);
+    const missing = getLlmConfig({ LLM_PROVIDER: "gemini", OPENAI_API_KEY: KEY });
+    expect(missing.ok).toBe(false);
+    expect(!missing.ok && missing.message).toContain("GEMINI_API_KEY");
+    expect(JSON.stringify(missing)).not.toContain(KEY);
+  });
+
+  it("defines Gemini with Google's compatible base URL", () => {
+    expect(PROVIDERS.gemini.baseUrl).toBe("https://generativelanguage.googleapis.com/v1beta/openai/");
+    expect(DEFAULT_GEMINI_MODEL).toMatch(/flash-lite/);
   });
 });
 

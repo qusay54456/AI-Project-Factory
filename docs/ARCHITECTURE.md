@@ -6,10 +6,16 @@ implemented; the MVP deliberately replaces them with the simpler four-agent flow
 
 ## 0. Implemented MVP: four-agent generator
 
-- **LLM provider:** OpenAI Chat Completions, one model and one server-side key
-  (`OPENAI_API_KEY`, optional `OPENAI_MODEL`). `src/lib/ai/` holds the config and
-  client; agents only see the `LlmClient` interface (`src/lib/agents/llm.ts`),
-  which is what the tests replace with a scripted fake.
+- **LLM provider:** one provider, one model, one server-side key per run: Google
+  Gemini through its OpenAI-compatible endpoint (`GEMINI_API_KEY`,
+  `GEMINI_MODEL`; free tier) or OpenAI (`OPENAI_API_KEY`, `OPENAI_MODEL`).
+  `src/lib/ai/config.ts` picks the provider (`LLM_PROVIDER`, or the only key
+  present) and holds per-provider settings; `chat-client.ts` is the shared
+  Chat Completions client. Gemini differences: `max_tokens` (with headroom,
+  because thinking tokens count against it), `reasoning_effort: low`, and no
+  `response_format` (JSON comes from the prompts plus a tolerant parser). Agents
+  only see the `LlmClient` interface (`src/lib/agents/llm.ts`), which is what
+  the tests replace with a scripted fake.
 - **Agents** (`src/lib/agents/`): `agents.ts` (one function per agent),
   `prompts.ts` (a distinct system prompt each), `schemas.ts` (validates each
   agent's output contract), `static-checks.ts` (deterministic HTML checks given

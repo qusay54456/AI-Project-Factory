@@ -25,7 +25,15 @@ export function parseJsonObject(agent: AgentId, raw: string): Obj {
   try {
     value = JSON.parse(text);
   } catch {
-    throw new AgentOutputError(agent, "returned text that is not valid JSON.");
+    // Some providers add a sentence around the JSON: try the outermost braces.
+    const first = text.indexOf("{");
+    const last = text.lastIndexOf("}");
+    try {
+      if (first === -1 || last <= first) throw new Error("no object");
+      value = JSON.parse(text.slice(first, last + 1));
+    } catch {
+      throw new AgentOutputError(agent, "returned text that is not valid JSON.");
+    }
   }
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new AgentOutputError(agent, "did not return a JSON object.");

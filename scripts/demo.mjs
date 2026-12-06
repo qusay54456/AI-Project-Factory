@@ -6,13 +6,13 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 
-const keyInEnvFile =
-  existsSync(".env.local") &&
-  /^OPENAI_API_KEY=[ \t]*\S/m.test(readFileSync(".env.local", "utf8"));
-if (!process.env.OPENAI_API_KEY && !keyInEnvFile) {
+const envFile = existsSync(".env.local") ? readFileSync(".env.local", "utf8") : "";
+const hasKey = (name) =>
+  Boolean(process.env[name]) || new RegExp(`^${name}=[ \\t]*\\S`, "m").test(envFile);
+if (!hasKey("GEMINI_API_KEY") && !hasKey("OPENAI_API_KEY")) {
   console.log(
-    "\n  Note: OPENAI_API_KEY is not set. Create a file named .env.local in this folder\n" +
-      "  containing one line:  OPENAI_API_KEY=your-key  (then restart this command).\n" +
+    "\n  Note: no AI key is set. Create a file named .env.local in this folder\n" +
+      "  containing one line:  GEMINI_API_KEY=your-key  (then restart this command).\n" +
       "  The page will still open and will show a configuration message.\n",
   );
 }

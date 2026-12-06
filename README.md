@@ -5,7 +5,7 @@ AI-powered website generation platform using four specialised AI agents
 University graduation project.
 
 **Status (MVP):** sign in, then describe a website on the dashboard. The four
-agents run one after another (four real, separate OpenAI calls, plus at most one
+agents run one after another (four real, separate Gemini or OpenAI calls, plus at most one
 QA-requested correction) and the finished `index.html` appears in a live preview
 and can be downloaded. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -29,68 +29,54 @@ Open http://localhost:3000.
 
 Never commit `.env.local` or any real key. Only `.env.example` is tracked.
 
-### AI provider (OpenAI)
+### AI provider (Gemini free tier, or OpenAI)
 
-The generator needs one server-side key in `.env.local`:
+The generator needs one server-side key in `.env.local`. Both providers are
+called through the OpenAI-style Chat Completions format.
 
-```
-OPENAI_API_KEY=...        # account managed by an authorized guardian, instructor or institution
-OPENAI_MODEL=             # optional, defaults to gpt-4.1-mini
-```
+**Gemini (free tier, recommended for the demo):**
 
-Restart `npm run dev` after editing it. The key is only read on the server
-(`src/lib/ai/`), is never sent to the browser, and is never logged. Without a
-key the dashboard shows a configuration message and nothing is generated or
-faked. `OPENAI_MODEL` defaults to `gpt-4.1-mini`, which was not verified against
-a live account while building; set it to any chat model your account can use.
+1. Sign in at https://aistudio.google.com/apikey with a Google account you are
+   allowed to use for this, and create an API key. Do **not** enable billing or
+   add a payment card; the free-tier models do not need it.
+2. Put it in `.env.local`:
+   ```
+   GEMINI_API_KEY=your-key-here
+   GEMINI_MODEL=              # optional, defaults to gemini-3.5-flash-lite
+   ```
+3. Restart `npm run dev` / `npm run demo`.
 
-## Scripts
+Good to know about the free tier:
+- **Daily quota.** Free limits are per Google project, are low, and are not
+  guaranteed; check yours at https://aistudio.google.com/rate-limit. One website
+  uses 4 requests (5 when QA asks for a correction). Third-party readings (not
+  Google's table) put the Flash models at about 20 requests/day, which is only
+  about 4 websites, and the Flash-Lite models at about 500/day. That is why the
+  default is `gemini-3.5-flash-lite`. If you hit the limit the app says so; it
+  resets at midnight Pacific time.
+- **Privacy.** On the free tier Google may use what you send to improve its
+  products. Do not type private or confidential information into the demo.
+- **Models.** The free-tier model IDs above come from Google's pricing page at
+  the time of writing and can change. Older IDs such as `gemini-2.5-flash` are
+  being retired, so keep `GEMINI_MODEL` on a current free model.
 
-| Command | What it does |
-|---|---|
-| `npm run dev` | Start the development server (full app, needs Supabase) |
-| `npm run demo` | Start local demo mode: generator only, no Supabase, no sign-in |
-| `npm run build` | Production build |
-| `npm run start` | Serve the production build |
-| `npm run lint` | Run ESLint |
-| `npm run typecheck` | Generate route types, then run the TypeScript compiler without emitting files |
-| `npm test` | Run the unit tests (Vitest) |
+**OpenAI (paid, optional):** set `OPENAI_API_KEY` (and optionally `OPENAI_MODEL`,
+default `gpt-4.1-mini`). The account must be managed by an authorized guardian,
+instructor or institution.
 
-## Project structure
+Provider choice: if only one key is set, that provider is used. If both are set,
+set `LLM_PROVIDER=gemini` or `LLM_PROVIDER=openai`; the app refuses to guess so a
+paid account is never used by accident.
 
-```
-src/
-  proxy.ts               Refreshes the session; sends signed-out visitors away from private pages
-  app/
-    (auth)/              /login and /signup pages and their server actions
-    auth/confirm/        Email confirmation link handler (used when confirmation is on)
-    auth/check-email/    "Check your email" page
-    dashboard/           Private page: website generator, project list
-    api/generate/        Streams the agent pipeline to the dashboard (signed-in users only)
-    api/demo/generate/   Same pipeline without sign-in (local demo mode only)
-    demo/                Generator-only page (local demo mode only)
-  components/
-    ui/                  Reusable form components
-    site-header.tsx      Header with sign in / sign out
-    signed-out-only.tsx  Shows /login and /signup only to signed-out visitors
-  lib/
-    auth/                Session checks (dal.ts), redirect safety, input validation
-    projects/            Project queries
-    supabase/            Browser, server and proxy Supabase clients
-    agents/              The four agents: prompts, schemas, static checks, pipeline
-    ai/                  OpenAI configuration and client (server-side only)
-    demo.ts              Demo-mode switch (development only) and its redirect rule
-scripts/demo.mjs         `npm run demo`: starts the app in demo mode (works on Windows)
-supabase/
-  migrations/            Database migrations (already applied to the project)
-  tests/                 SQL test for the Row Level Security rules
-tests/unit/              Unit tests
-docs/                    Architecture and design documents
-```
+The key is only read on the server (`src/lib/ai/`), is never sent to the browser
+and never logged. Without a key the dashboard shows a configuration message and
+nothing is generated or faked. Neither default model was tested against a live
+account while building (the build sandbox cannot reach Google or OpenAI), so do
+one real run before presenting.
 
 ## Local demo mode (simplest way to run it, no Supabase)
 
-For a demonstration you only need Node.js and an OpenAI key. No Supabase, no
+For a demonstration you only need Node.js and a free Gemini API key (see above). No Supabase, no
 sign-up, no database, nothing is saved.
 
 On Windows:
@@ -102,10 +88,9 @@ On Windows:
 3. In that folder, create a file named `.env.local` (Notepad is fine; make sure
    it is not saved as `.env.local.txt`) with one line:
    ```
-   OPENAI_API_KEY=your-key-here
+   GEMINI_API_KEY=your-key-here
    ```
-   The key must belong to an account managed by an authorized guardian,
-   instructor or institution.
+   (Get the free key as described above, without enabling billing.)
 4. In a terminal in that folder run:
    ```
    npm install
@@ -118,7 +103,7 @@ On Windows:
 development: it is ignored for production builds (`npm run build` / `npm start`)
 and on Vercel, where `/demo` and `/api/demo/generate` return 404 and the normal
 authenticated app (sign-in, Row Level Security) runs unchanged. The four agents
-are the same real, separate OpenAI calls as in the full app. The result lives in
+are the same real, separate LLM calls as in the full app. The result lives in
 the browser only, so download `index.html` before closing the page.
 
 ## Website generator
@@ -182,7 +167,7 @@ The code already supports it. Before enabling **Confirm email**:
 ## Testing
 
 ```bash
-npm test             # unit tests (LLM is mocked: no API credit is used)
+npm test             # unit tests (LLM is mocked: no API quota or credit is used)
 npm run lint
 npm run typecheck
 npm run build
