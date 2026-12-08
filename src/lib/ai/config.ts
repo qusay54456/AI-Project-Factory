@@ -39,7 +39,7 @@ export const DEFAULT_OPENAI_MODEL = "gpt-4.1-mini";
  * requests/day) is far larger than the Flash models' (about 20/day). A run uses
  * 4 or 5 requests. Set GEMINI_MODEL to change it; check your limits in AI Studio.
  */
-export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
+export const DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite";
 
 export const PROVIDERS: Record<ProviderId, ProviderSpec> = {
   gemini: {

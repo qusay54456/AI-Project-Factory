@@ -42,7 +42,7 @@ called through the OpenAI-style Chat Completions format.
 2. Put it in `.env.local`:
    ```
    GEMINI_API_KEY=your-key-here
-   GEMINI_MODEL=              # optional, defaults to gemini-3.5-flash-lite
+   GEMINI_MODEL=              # optional, defaults to gemini-3.1-flash-lite
    ```
 3. Restart `npm run dev` / `npm run demo`.
 
@@ -52,7 +52,7 @@ Good to know about the free tier:
   uses 4 requests (5 when QA asks for a correction). Third-party readings (not
   Google's table) put the Flash models at about 20 requests/day, which is only
   about 4 websites, and the Flash-Lite models at about 500/day. That is why the
-  default is `gemini-3.5-flash-lite`. If you hit the limit the app says so; it
+  default is `gemini-3.1-flash-lite`. If you hit the limit the app says so; it
   resets at midnight Pacific time.
 - **Privacy.** On the free tier Google may use what you send to improve its
   products. Do not type private or confidential information into the demo.
@@ -105,6 +105,68 @@ and on Vercel, where `/demo` and `/api/demo/generate` return 404 and the normal
 authenticated app (sign-in, Row Level Security) runs unchanged. The four agents
 are the same real, separate LLM calls as in the full app. The result lives in
 the browser only, so download `index.html` before closing the page.
+
+## Hosted demo on Vercel (public URL for your professor)
+
+The hosted demo is the same generator on a permanent URL, still with no Supabase,
+no accounts and nothing saved, but protected by a shared **access code**. It only
+turns on when you explicitly set `HOSTED_DEMO_MODE=true` in Vercel's
+**Production** environment; preview deployments and every other setup run the
+normal authenticated app (or nothing public). Local demo mode (`npm run demo`)
+is unchanged.
+
+**What protects it.** Visitors must enter `DEMO_ACCESS_CODE`; the server then
+sets a signed, expiring (2 hours) session cookie (`HttpOnly`, `Secure`,
+`SameSite=Lax`) that every generation request must carry. The code is sent only
+in a POST body (never in a URL), compared in constant time, and kept separate
+from the Gemini key and from the cookie-signing secret. Requests must be
+same-origin JSON. If a setting is missing or too weak the demo refuses to
+generate. The AI key never reaches the browser.
+
+**Honest limits.** The per-IP attempt counter and the "one run at a time" guard
+live in a single server instance's memory. Vercel can run several instances, so
+they are best-effort speed bumps, **not** global rate limits. The real
+protections are the long random access code and the Gemini free tier's own daily
+quota, which is a hard ceiling (no billing means it cannot overspend). Anyone
+who has the code can use up that day's quota; change `DEMO_ACCESS_CODE` and
+redeploy to cut access. Do not put private information into the demo: free-tier
+prompts may be used by Google to improve its products.
+
+### Vercel environment variables (Production only)
+
+| Name | Value |
+|---|---|
+| `HOSTED_DEMO_MODE` | `true` |
+| `DEMO_ACCESS_CODE` | 12+ random characters; share it only with your professor |
+| `DEMO_SESSION_SECRET` | 32+ random characters, different from the code |
+| `GEMINI_API_KEY` | your key from Google AI Studio (free tier, no billing) |
+| `GEMINI_MODEL` | optional; defaults to `gemini-3.1-flash-lite` |
+
+Mark the first four as **Sensitive**. No Supabase variables are needed. Generate
+secure random values with Node (already installed for this project); run it twice,
+once for `DEMO_ACCESS_CODE` and once for `DEMO_SESSION_SECRET`:
+
+```
+node -e "console.log(require('crypto').randomBytes(24).toString('base64url'))"
+```
+
+### Deploy steps
+
+1. Push the `dev` branch to GitHub (done once the code is approved and merged).
+2. Go to https://vercel.com, sign up on the **Hobby (free)** plan with GitHub,
+   choose **Add New, Project**, and import the `AI-Project-Factory` repository.
+   Framework: Next.js (detected). Leave build settings as they are.
+3. Under **Production Branch** use the branch you want live. If it is `dev`, set
+   it in Project Settings, Git, Production Branch. The code never touches `main`.
+4. Add the environment variables above (Environment: **Production** only), then
+   **Deploy**. If you added them after the first deploy, redeploy.
+5. Open `https://<your-project>.vercel.app`. It goes to the access-code page.
+   Enter the code, generate a website, and test the download.
+6. Give your professor the URL and, separately, the access code.
+
+Duration: `vercel.json` turns on **Fluid Compute**, which on the Hobby plan allows
+functions up to 300 seconds (the generation route asks for 300). Fluid Compute is
+already on by default for new projects; the file makes that explicit.
 
 ## Website generator
 

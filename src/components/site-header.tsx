@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { logout } from "@/app/(auth)/actions";
-import { isDemoMode } from "@/lib/demo";
+import { getDemoKind } from "@/lib/demo";
 
 export function SiteHeader() {
   return (
@@ -21,10 +22,15 @@ export function SiteHeader() {
 }
 
 async function HeaderActions() {
-  if (isDemoMode()) {
+  // Decided per request, never at build time: the build must not need Supabase
+  // settings (hosted demo) and the demo kind must reflect the live environment.
+  await connection();
+
+  const demoKind = getDemoKind();
+  if (demoKind) {
     return (
       <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-        Local demo mode
+        {demoKind === "hosted" ? "Public demo" : "Local demo mode"}
       </span>
     );
   }

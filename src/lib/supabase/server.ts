@@ -8,8 +8,11 @@ import { getSupabasePublicEnv } from "./env";
  * Security applies to every query.
  */
 export async function createClient() {
-  const { url, publishableKey } = getSupabasePublicEnv();
+  // Cookies first: this marks the render as request-time, so a build without
+  // Supabase settings (e.g. the hosted demo) never reaches the check below.
+  // At request time a missing setting still fails loudly, exactly as before.
   const cookieStore = await cookies();
+  const { url, publishableKey } = getSupabasePublicEnv();
 
   return createServerClient(url, publishableKey, {
     cookies: {

@@ -35,6 +35,14 @@ implemented; the MVP deliberately replaces them with the simpler four-agent flow
   skips Supabase, `/` goes to `/demo`, and `POST /api/demo/generate` runs the same
   pipeline with no auth, database or saving. Outside demo mode `/demo` and the
   demo API return 404 and the authenticated app is unchanged.
+- **Hosted demo (Vercel):** `HOSTED_DEMO_MODE=true` plus `VERCEL_ENV=production`
+  enables the same demo routes publicly, still without Supabase. `POST
+  /api/demo/unlock` verifies `DEMO_ACCESS_CODE` (constant-time) and sets an
+  HMAC-signed, 2-hour, `__Host-` cookie (HttpOnly, Secure, SameSite=Lax) signed
+  with `DEMO_SESSION_SECRET`; `POST /api/demo/generate` requires it on every
+  request, plus same-origin JSON. Misconfiguration fails closed. In-memory
+  counters are per instance and best effort only; the AI provider's free quota is
+  the hard cost ceiling. `vercel.json` enables Fluid Compute (Hobby: 300 s max).
 - **Not stored:** generated HTML stays in the browser (preview and download).
 - **Generated code is untrusted:** iframe `sandbox="allow-scripts"` plus a
   restrictive CSP injected into the preview copy only.
